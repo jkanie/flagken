@@ -69,3 +69,7 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-win32-x64-msvc@1.2.18'
   - rolldown@1.2.18
   - vite@8.3.7
+overrides:
+  '@nestjs/platform-ws>ws': 8.23.4
+  'js-beautify>editorconfig': 4.0.3
+  'js-beautify>glob': 15.0.20
