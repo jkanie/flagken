@@ -62,6 +62,8 @@ function withTargets(): FlagEnvironmentState {
 const problems = computed(() => (draft.value && flag.value ? validateEnvironmentState(withTargets(), flag.value.variations.length) : []));
 
 async function load() {
+  // A fresh tab learns its project from the project list, which can arrive after this page opens.
+  if (!projects.projectKey) return;
   error.value = '';
   conflict.value = false;
   remoteChange.value = '';

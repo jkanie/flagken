@@ -32,6 +32,20 @@ test.describe('flags in the console', () => {
     await expect(entry.getByRole('row', { name: /\/fallthrough\/rollout/ })).toContainText('"weight":3000');
   });
 
+  test('a flag opened by its URL in a fresh tab asks for no flag of an empty project', async ({ page }) => {
+    // A fresh tab has no saved project, and the project list arrives after the flag page opens.
+    const empty: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/v1/projects//')) empty.push(req.url());
+    });
+    await signIn(page);
+    await page.goto('/flags/holiday-banner');
+    await expect(page.getByRole('heading', { name: 'Holiday banner', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Targeting in development' })).toBeVisible();
+    expect(empty).toEqual([]);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
   test('the kill switch serves the off variation and shows on the list', async ({ page }) => {
     await signIn(page);
     await page.goto('/flags/max-cart-items');
