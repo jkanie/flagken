@@ -50,6 +50,10 @@ export class UsersService {
   }
 
   async update(actingUserId: string, id: string, change: { role?: Role; disabled?: boolean }): Promise<UserDto> {
+    // An empty change would be an UPDATE with no SET list, which PostgreSQL refuses as a syntax error.
+    if (change.role === undefined && change.disabled === undefined) {
+      throw new BadRequestException('nothing to change: send role or disabled');
+    }
     if (id === actingUserId && (change.role !== undefined || change.disabled !== undefined)) {
       throw new BadRequestException('you cannot change your own role or disable yourself');
     }

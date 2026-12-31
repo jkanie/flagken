@@ -140,6 +140,11 @@ describe('roles', () => {
     expect((await temp.json('GET', '/api/v1/auth/me')).status).toBe(401);
     const me = await owner.json('GET', '/api/v1/auth/me');
     expect((await owner.json('PATCH', `/api/v1/users/${me.body.id}`, { role: 'viewer' })).status).toBe(400);
+    // A change with no field is a 400, not a 500 from an UPDATE with nothing to set.
+    const empty = await owner.json('PATCH', `/api/v1/users/${created.body.id}`, {});
+    expect(empty.status).toBe(400);
+    expect(empty.body.message).toBe('nothing to change: send role or disabled');
+    expect((await owner.json('PATCH', `/api/v1/users/${created.body.id}`)).status).toBe(400);
   });
 
   it('refuses short passwords and duplicate e-mail addresses', async () => {

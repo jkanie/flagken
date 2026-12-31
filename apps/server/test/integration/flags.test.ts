@@ -32,6 +32,12 @@ describe('projects', () => {
     expect((await api.json('POST', '/api/v1/projects', { key: 'shop', name: 'Again' })).status).toBe(409);
     expect((await api.json('POST', '/api/v1/projects', { key: 'Bad Key', name: 'x' })).status).toBe(400);
   });
+
+  it('refuses a NUL character with 400, which PostgreSQL text cannot hold', async () => {
+    const nul = await api.json('POST', '/api/v1/projects', { key: 'nul-name', name: 'a\u0000b' });
+    expect([nul.status, nul.body.message]).toEqual([400, 'the body holds a NUL character (U+0000)']);
+    expect((await api.json('GET', '/api/v1/projects')).body.map((p: { key: string }) => p.key)).not.toContain('nul-name');
+  });
 });
 
 describe('flags', () => {
@@ -84,6 +90,10 @@ describe('flags', () => {
     // % and _ are plain characters in the search, not wildcards.
     expect((await api.json('GET', `${base}?environment=production&q=%25`)).body).toEqual([]);
     expect((await api.json('GET', `${base}?environment=nowhere`)).status).toBe(404);
+    // A parameter given twice arrives as a list: 400, not a 500 from the query.
+    const twice = await api.json('GET', `${base}?environment=production&q=a&q=b`);
+    expect([twice.status, twice.body.message]).toEqual([400, 'q is given more than once']);
+    expect((await api.json('GET', `${base}?environment=production&environment=staging`)).status).toBe(400);
   });
 });
 
@@ -214,6 +224,13 @@ describe('audit log (interceptor)', () => {
     });
     expect(new Date(entry.at).getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(diffJson(entry.before, entry.after)).toContainEqual({ path: '/on', kind: 'changed', before: false, after: true });
+  });
+
+  it('refuses a filter given twice with 400', async () => {
+    for (const query of ['environment=production&environment=staging', 'flag=a&flag=b', 'before=1&before=2']) {
+      const twice = await api.json('GET', `/api/v1/projects/shop/audit?${query}`);
+      expect([query, twice.status]).toEqual([query, 400]);
+    }
   });
 
   it('writes nothing for a refused change', async () => {

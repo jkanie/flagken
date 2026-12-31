@@ -3,6 +3,7 @@ import { ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { JsonValue } from '@flagken/shared';
 import { AuditEntryDto } from '../common/dto.js';
 import { KeyPipe } from '../common/keys.js';
+import { OneValuePipe } from '../common/query.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { AuditService } from './audit.service.js';
 
@@ -22,10 +23,10 @@ export class AuditController {
   @ApiQuery({ name: 'before', required: false, description: 'Entry id: list entries older than this one.' })
   async list(
     @Param('project', KeyPipe) projectKey: string,
-    @Query('environment') environment: string | undefined,
-    @Query('flag') flag: string | undefined,
+    @Query('environment', OneValuePipe) environment: string | undefined,
+    @Query('flag', OneValuePipe) flag: string | undefined,
     @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
-    @Query('before') before: string | undefined,
+    @Query('before', OneValuePipe) before: string | undefined,
   ): Promise<AuditEntryDto[]> {
     if (limit < 1 || limit > 200) throw new BadRequestException('limit must be from 1 to 200');
     if (before !== undefined && !/^\d{1,18}$/.test(before)) throw new BadRequestException('before must be an entry id');

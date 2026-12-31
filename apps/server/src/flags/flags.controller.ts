@@ -14,6 +14,7 @@ import { MinRole } from '../auth/decorators.js';
 import { CreateFlagDto, FlagDto, FlagListItemDto, FlagStateDto, KillDto, UpdateFlagDto, UpdateFlagStateDto } from '../common/dto.js';
 import { etagFor, expectedVersion } from '../common/etag.js';
 import { KeyPipe } from '../common/keys.js';
+import { OneValuePipe } from '../common/query.js';
 import { FlagsService } from './flags.service.js';
 
 const IF_MATCH = { name: 'If-Match', required: true, description: 'ETag from your last read. A stale value gets 412.' };
@@ -29,8 +30,8 @@ export class FlagsController {
   @ApiQuery({ name: 'q', required: false, description: 'Search in key, name and description.' })
   list(
     @Param('project', KeyPipe) project: string,
-    @Query('environment', KeyPipe) environment: string,
-    @Query('q') q: string | undefined,
+    @Query('environment', OneValuePipe, KeyPipe) environment: string,
+    @Query('q', OneValuePipe) q: string | undefined,
   ): Promise<FlagListItemDto[]> {
     return this.flags.list(project, environment, q);
   }

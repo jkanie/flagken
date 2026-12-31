@@ -19,6 +19,7 @@ import { DB } from './db/database.js';
 import type { Database } from './db/schema.js';
 import { migrateToLatest } from './db/migrations.js';
 import { SESSION_COOKIE } from './auth/session.js';
+import { NoNulPipe } from './common/no-nul.pipe.js';
 
 const LEVELS: LogLevel[] = ['error', 'warn', 'log', 'debug', 'verbose'];
 
@@ -85,7 +86,7 @@ export async function createApp(config: Config, options: AppOptions & { preview?
     allowedHeaders: ['Content-Type', 'If-Match', 'Authorization', 'X-Flagken-Context', 'X-Request-Id'],
   });
   if (config.consoleDir) serveConsole(app, config.consoleDir);
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(new NoNulPipe(), new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useWebSocketAdapter(new WsAdapter(app));
   app.enableShutdownHooks();
 
