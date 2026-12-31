@@ -1,5 +1,7 @@
 # flagken
 
+[![CI](https://github.com/jkanie/flagken/actions/workflows/ci.yml/badge.svg)](https://github.com/jkanie/flagken/actions/workflows/ci.yml)
+
 Self-hosted feature flags. Flags carry targeting rules, % rollouts, kill switches, a separate state in each environment (development, staging, production). Every change lands in an audit log and reaches running apps (in under 1 second in the tests) and open consoles. A TypeScript SDK evaluates flags in Node.js services and in browsers, and keeps working from its last snapshot when the server is away.
 
 The name: "ken" is the range of what you know (Old English _cennan_, to make known), so flagken is knowing which flags are on, for whom.
@@ -330,6 +332,8 @@ Counts from the last run of each suite, all passing, on 2026-12-31.
 | Console end to end  | `pnpm test:e2e`                             | 8     | Playwright with Chromium on the built server and console: create a flag and roll it out, kill switch, 412 notice, another user's change arriving live, a change in the console reaching an SDK client over SSE, a signed webhook with its delivery log. Axe (WCAG 2.2 AA plus best practice) reports 0 violations on 9 page states at 1280 px and at 390 px, with no sideways scroll.                                                                                                                                                                                                                              |
 
 Other checks, all run in CI: `pnpm lint` (ESLint and Prettier), `pnpm typecheck` (`tsc` and `vue-tsc`, strict), `pnpm api:check` (regenerates the OpenAPI document and the client, then fails when they differ from the committed files).
+
+Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Monday at 09:29 UTC. A break that comes from a new release of a tool, a package, the runner image then shows within a week, with no push needed.
 
 The integration and end-to-end tests start PostgreSQL and Redis with Testcontainers. Set `FLAGKEN_TEST_DATABASE_URL` (a user that may create databases) and `FLAGKEN_TEST_REDIS_URL` to use running services instead, as CI does. Each test file works in its own database and Redis prefix. For the end-to-end tests, run `pnpm build` first. Run `pnpm --filter @flagken/console exec playwright install chromium` once, or point `FLAGKEN_CHROMIUM` at an installed Chromium.
 
