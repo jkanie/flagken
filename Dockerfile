@@ -2,7 +2,7 @@
 # Multi-stage build: stage 1 installs and builds the whole workspace, stage 2 keeps only the server's production
 # files and the built console. The result runs as the unprivileged node user.
 
-FROM node:26.13.0-alpine AS build
+FROM node:26.15.1-alpine AS build
 WORKDIR /repo
 RUN npm install --global pnpm@12.18.0
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
@@ -19,7 +19,7 @@ RUN pnpm --filter @flagken/shared --filter @flagken/api-client --filter @flagken
 # A self-contained copy of the server with production dependencies only.
 RUN pnpm --filter @flagken/server deploy --prod --legacy /out
 
-FROM node:26.13.0-alpine AS runtime
+FROM node:26.15.1-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     CONSOLE_DIR=/app/console

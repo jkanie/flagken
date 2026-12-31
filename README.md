@@ -71,7 +71,7 @@ Every package version is the newest stable release on the npm registry or nodejs
 
 | Part                                | Version                           | Why                                                                                                                                                                                                             |
 | ----------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js                             | 26.13.0 (LTS "Lithium")           | Newest LTS line. Built-in `fetch`, Web Streams, Web Crypto, `--env-file-if-exists`.                                                                                                                             |
+| Node.js                             | 26.15.1 (LTS "Lithium")           | Newest LTS line. Built-in `fetch`, Web Streams, Web Crypto, `--env-file-if-exists`.                                                                                                                             |
 | pnpm                                | 12.18.0                           | Workspaces with strict dependency isolation. Its supply-chain checks verify the lockfile on every install.                                                                                                      |
 | TypeScript                          | 6.0.3                             | Strict mode everywhere. 7.0.2 is newer, but typescript-eslint 8.73.0 supports TypeScript below 6.1 and @nestjs/swagger 12.1.1 asks for TypeScript 5 or 6, so 6.0.3 is the newest release the toolchain accepts. |
 | NestJS                              | 12.4.2                            | Its modules, guards, interceptors, `@Sse` routes fit an API with several cross-cutting rules (auth, roles, audit, limits).                                                                                      |
@@ -219,7 +219,7 @@ Error codes worth knowing: 401 (no session or key), 403 (role or key kind too lo
 
 ## SDK usage
 
-The SDK lives in `packages/sdk` (published to npm later, see the roadmap). It is written for Node.js and browsers (`fetch`, Web Streams, Web Crypto). The tests run it in Node.js 26.13. A run inside a browser is not tested yet.
+The SDK lives in `packages/sdk` (published to npm later, see the roadmap). It is written for Node.js and browsers (`fetch`, Web Streams, Web Crypto). The tests run it in Node.js 26.15. A run inside a browser is not tested yet.
 
 Server side, with a server key: the SDK holds the rules and evaluates in memory.
 
