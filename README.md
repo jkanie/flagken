@@ -4,6 +4,10 @@
 
 Self-hosted feature flags. Flags carry targeting rules, % rollouts, kill switches, a separate state in each environment (development, staging, production). Every change lands in an audit log and reaches running apps (in under 1 second in the tests) and open consoles. A TypeScript SDK evaluates flags in Node.js services and in browsers, and keeps working from its last snapshot when the server is away.
 
+![The console: the flags of the demo project in development, with their type, tags, state](docs/images/console-flags.png)
+
+The console on the made-up demo data from `cli seed`.
+
 The name: "ken" is the range of what you know (Old English _cennan_, to make known), so flagken is knowing which flags are on, for whom.
 
 ## What it does
