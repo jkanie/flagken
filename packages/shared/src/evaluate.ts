@@ -17,9 +17,18 @@ export function pickFromRollout(flagKey: string, rollout: Rollout, context: Eval
   return { variation: last ? last.variation : 0, bucket };
 }
 
-function toTime(value: AttributeValue | ClauseValue): number | undefined {
-  if (typeof value === 'number') return value;
-  if (typeof value === 'string') {
+/**
+ * A date alone (2026-06-01, read as UTC midnight), or a date and time with Z or an offset
+ * (2026-06-01T09:30:00Z, 2026-06-01T09:30:00-07:00). Date.parse reads a time with no offset in the
+ * time zone of the process, and other formats as each JavaScript engine sees fit, so the server and
+ * an SDK in another time zone gave different answers for 1 flag.
+ */
+export const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+
+/** Milliseconds since 1970 for a number, or for a string in [INSTANT_PATTERN]. Anything else is not a time. */
+export function toTime(value: AttributeValue | ClauseValue): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && INSTANT_PATTERN.test(value)) {
     const time = Date.parse(value);
     return Number.isNaN(time) ? undefined : time;
   }

@@ -71,6 +71,26 @@ describe('validateEnvironmentState', () => {
       'context key u_1 is targeted twice',
     ]);
   });
+  it('refuses a before or after value that is not a time in every time zone', () => {
+    const rule = (op: 'before' | 'after', values: (string | number)[]) => ({
+      id: op,
+      clauses: [{ attribute: 'joined', op, values }],
+      serve: { variation: 0 },
+    });
+    expect(
+      validateEnvironmentState(
+        {
+          ...base,
+          rules: [rule('before', ['2026-06-01', '2026-06-01T09:30:00Z', 1780000000000]), rule('after', ['2026-06-01T09:30:00-07:00'])],
+        },
+        2,
+      ),
+    ).toEqual([]);
+    const hint = 'takes a date such as 2026-06-01, or a time with Z or an offset such as 2026-06-01T09:30:00Z';
+    expect(
+      validateEnvironmentState({ ...base, rules: [rule('before', ['2026-06-01T09:30:00']), rule('after', ['2026/06/01', 'soon'])] }, 2),
+    ).toEqual([`rule 1, condition 1: before ${hint}`, `rule 2, condition 1: after ${hint}`]);
+  });
 });
 
 describe('KEY_PATTERN', () => {

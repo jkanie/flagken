@@ -1,4 +1,5 @@
 import { BUCKET_COUNT } from './bucket.js';
+import { toTime } from './evaluate.js';
 import { CLAUSE_OPS, FLAG_KINDS } from './types.js';
 import type { FlagEnvironmentState, FlagKind, JsonValue, Serve, Variation } from './types.js';
 
@@ -85,6 +86,11 @@ export function validateEnvironmentState(state: FlagEnvironmentState, count: num
       if (clause.values.length === 0) errors.push(`${where}, condition ${c + 1}: needs at least 1 value`);
       if (clause.values.length > LIMITS.valuesPerClause) {
         errors.push(`${where}, condition ${c + 1}: at most ${LIMITS.valuesPerClause} values`);
+      }
+      if ((clause.op === 'before' || clause.op === 'after') && clause.values.some((v) => toTime(v) === undefined)) {
+        errors.push(
+          `${where}, condition ${c + 1}: ${clause.op} takes a date such as 2026-06-01, or a time with Z or an offset such as 2026-06-01T09:30:00Z`,
+        );
       }
     });
     checkServe(rule.serve, count, where, errors);

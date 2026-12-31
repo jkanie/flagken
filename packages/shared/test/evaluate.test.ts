@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketFor, clauseMatches, evaluateFlag, pickFromRollout } from '../src/index.js';
+import { bucketFor, clauseMatches, evaluateFlag, pickFromRollout, toTime } from '../src/index.js';
 import type { FlagConfig } from '../src/index.js';
 
 function flag(overrides: Partial<FlagConfig> = {}): FlagConfig {
@@ -177,10 +177,32 @@ describe('clauseMatches', () => {
     [{ attribute: 'joined', op: 'before', values: ['2026-06-01T00:00:00Z'] }, true],
     [{ attribute: 'joined', op: 'after', values: ['2026-06-01T00:00:00Z'] }, false],
     [{ attribute: 'joined', op: 'after', values: ['not a date'] }, false],
+    [{ attribute: 'joined', op: 'before', values: ['2026-06-01'] }, true],
+    [{ attribute: 'joined', op: 'after', values: ['2026-02-28T16:00:00-08:00'] }, false],
+    // With no offset, the time depended on the time zone of the process. Now it is not a time.
+    [{ attribute: 'joined', op: 'before', values: ['2026-06-01T00:00:00'] }, false],
+    [{ attribute: 'joined', op: 'after', values: ['2026/01/01'] }, false],
     [{ attribute: 'missing', op: 'in', values: ['x'] }, false],
     [{ attribute: 'missing', op: 'in', values: ['x'], negate: true }, false],
     [{ attribute: 'email', op: 'in', values: ['x'], negate: true }, false],
   ] as const)('%j gives %s', (clause, expected) => {
     expect(clauseMatches({ ...clause, values: [...clause.values] }, context)).toBe(expected);
+  });
+});
+
+describe('toTime', () => {
+  it('reads only times that mean 1 instant in every time zone', () => {
+    expect(toTime('2026-06-01')).toBe(Date.UTC(2026, 5, 1));
+    expect(toTime('2026-06-01T09:30:00Z')).toBe(Date.UTC(2026, 5, 1, 9, 30));
+    expect(toTime('2026-06-01T09:30:00.250+02:00')).toBe(Date.UTC(2026, 5, 1, 7, 30, 0, 250));
+    expect(toTime(1780000000000)).toBe(1780000000000);
+    // Date.parse reads these in the time zone of the process, or as the engine sees fit.
+    for (const text of ['2026-06-01T09:30:00', '2026-06-01 09:30Z', '2026/06/01', 'June 1, 2026', '2026-06-01T09:30:00z']) {
+      expect(toTime(text)).toBeUndefined();
+    }
+    expect(toTime(Number.NaN)).toBeUndefined();
+    expect(
+      clauseMatches({ attribute: 'joined', op: 'before', values: ['2026-06-01T00:00:00Z'] }, { key: 'u', joined: '2026-05-31T20:00:00' }),
+    ).toBe(false);
   });
 });
