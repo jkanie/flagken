@@ -91,6 +91,7 @@ const BLOCKED_V6 = [
   '::/96', // IPv4-compatible, deprecated
   '64:ff9b:1::/48', // local-use NAT64
   '100::/64', // discard-only
+  '100:0:0:1::/64', // dummy prefix (RFC 9780)
   '2001::/23', // IETF protocol assignments, Teredo included
   '2001:db8::/32', // documentation
   '3fff::/20', // documentation
