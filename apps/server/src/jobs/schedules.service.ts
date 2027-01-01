@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import type { Kysely } from 'kysely';
-import { validateEnvironmentState } from '@flagken/shared';
+import { toTime, validateEnvironmentState } from '@flagken/shared';
 import { DB, json } from '../db/database.js';
 import type { Database, ScheduledChange } from '../db/schema.js';
 import { AuditContext } from '../audit/audit-context.js';
@@ -76,9 +76,16 @@ export class SchedulesService {
     userId: string | null,
   ): Promise<ScheduledChangeDto> {
     const { project, environment, flag } = await this.locate(projectKey, flagKey, environmentKey);
-    const runAt = new Date(runAtText);
-    const delay = runAt.getTime() - Date.now();
-    if (Number.isNaN(delay) || delay < 0 || delay > YEAR_MS) {
+    // toTime, as before and after rules read times: a date that does not exist (2027-02-30, which
+    // new Date moved on to March 2) and a time with no Z or offset (which new Date read in the server's
+    // own time zone) are refused, not run at a time no one asked for.
+    const ms = toTime(runAtText);
+    if (ms === undefined) {
+      throw new BadRequestException('runAt must be a date (2027-03-01) or a time with Z or an offset (2027-03-01T09:30:00-08:00)');
+    }
+    const runAt = new Date(ms);
+    const delay = ms - Date.now();
+    if (delay < 0 || delay > YEAR_MS) {
       throw new BadRequestException('runAt must be a time from now to 1 year ahead');
     }
     const change: ScheduledChange = {};

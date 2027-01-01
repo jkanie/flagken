@@ -107,6 +107,14 @@ describe('scheduled changes (BullMQ delayed jobs)', () => {
   it('refuses a time in the past and a change that does not fit the flag', async () => {
     const path = `${state}/schedules`;
     expect((await api.json('POST', path, { runAt: '2020-01-01T00:00:00Z', change: { on: true } })).status).toBe(400);
+    // A date that does not exist, and a time with no Z or offset, which new Date read as March 2 and in
+    // the server's own time zone.
+    const year = new Date().getUTCFullYear() + 1;
+    for (const runAt of [`${year}-02-30T10:00:00Z`, `${year}-03-01T10:00:00`, `${year}-W09-1`]) {
+      const refused = await api.json('POST', path, { runAt, change: { on: true } });
+      expect(refused.status, runAt).toBe(400);
+      expect(JSON.stringify(refused.body), runAt).toContain('or an offset');
+    }
     const bad = await api.json('POST', path, {
       runAt: new Date(Date.now() + 60_000).toISOString(),
       change: { fallthrough: { variation: 9 } },
