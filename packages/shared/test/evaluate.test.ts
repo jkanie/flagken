@@ -205,4 +205,54 @@ describe('toTime', () => {
       clauseMatches({ attribute: 'joined', op: 'before', values: ['2026-06-01T00:00:00Z'] }, { key: 'u', joined: '2026-05-31T20:00:00' }),
     ).toBe(false);
   });
+
+  it('refuses a date or time that does not exist, which engines read differently', () => {
+    // V8 moves 2026-02-30 on to March 2, JavaScriptCore (Safari) refuses it: neither may decide a rule.
+    for (const text of [
+      '2026-02-29',
+      '2026-02-30',
+      '2026-04-31',
+      '2100-02-29',
+      '2026-13-01',
+      '2026-00-10',
+      '2026-06-00',
+      '2026-06-01T24:01Z',
+      '2026-06-01T24:00:01Z',
+      '2026-06-01T25:00Z',
+      '2026-06-01T23:60Z',
+      '2026-06-01T23:59:60Z',
+      '2026-06-01T09:30+24:00',
+      '2026-06-01T09:30-07:60',
+    ]) {
+      expect(toTime(text), text).toBeUndefined();
+    }
+    expect(toTime('2028-02-29')).toBe(Date.UTC(2028, 1, 29));
+    expect(toTime('2000-02-29')).toBe(Date.UTC(2000, 1, 29));
+    expect(toTime('2026-06-01T24:00Z')).toBe(Date.UTC(2026, 5, 2));
+    expect(toTime('2026-06-01T09:30+14:00')).toBe(Date.UTC(2026, 4, 31, 19, 30));
+    expect(toTime('2026-06-01T09:30:00.5Z')).toBe(Date.UTC(2026, 5, 1, 9, 30, 0, 500));
+    expect(toTime('0099-06-01')).toBe(-59029948800000);
+  });
+
+  it('gives what Date.parse gives for every date and time that exists', () => {
+    let seed = 7;
+    const next = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    const two = (n: number) => String(n).padStart(2, '0');
+    for (let i = 0; i < 20_000; i++) {
+      const year = next(10_000);
+      const month = 1 + next(12);
+      const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+      const days = month === 2 ? (leap ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31;
+      let text = `${String(year).padStart(4, '0')}-${two(month)}-${two(1 + next(days))}`;
+      if (next(4) > 0) {
+        text += `T${two(next(24))}:${two(next(60))}`;
+        if (next(2)) text += `:${two(next(60))}${next(2) ? '.' + String(next(1000)).padStart(3, '0') : ''}`;
+        text += next(2) ? 'Z' : `${next(2) ? '+' : '-'}${two(next(24))}:${two(next(60))}`;
+      }
+      expect(toTime(text), text).toBe(Date.parse(text));
+    }
+  });
 });

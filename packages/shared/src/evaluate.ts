@@ -25,14 +25,42 @@ export function pickFromRollout(flagKey: string, rollout: Rollout, context: Eval
  */
 export const INSTANT_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 
-/** Milliseconds since 1970 for a number, or for a string in [INSTANT_PATTERN]. Anything else is not a time. */
+const INSTANT_PARTS = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(?:(Z)|([+-])(\d{2}):(\d{2})))?$/;
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+/**
+ * Milliseconds since 1970 for a number, or for a string in [INSTANT_PATTERN]. Anything else is not a time.
+ *
+ * The string is worked out from its parts, not with Date.parse. A day past the end of its month (2026-02-30),
+ * an hour past 24:00, a minute or second of 60 or an offset of 24 hours is not a time. ECMAScript leaves such a
+ * string to each engine: V8 (Node.js, Chrome) moves 2026-02-30 on to March 2, while JavaScriptCore (Safari) gives
+ * Invalid Date, so the server and an SDK in a browser could give different answers for 1 rule. 24:00 with nothing
+ * after it is midnight at the end of the day, as ECMAScript allows.
+ */
 export function toTime(value: AttributeValue | ClauseValue): number | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  if (typeof value === 'string' && INSTANT_PATTERN.test(value)) {
-    const time = Date.parse(value);
-    return Number.isNaN(time) ? undefined : time;
-  }
-  return undefined;
+  if (typeof value !== 'string') return undefined;
+  const parts = INSTANT_PARTS.exec(value);
+  if (!parts) return undefined;
+  const [year, month, day] = [parts[1], parts[2], parts[3]].map(Number) as [number, number, number];
+  const hour = Number(parts[4] ?? 0);
+  const minute = Number(parts[5] ?? 0);
+  const second = Number(parts[6] ?? 0);
+  const ms = Number((parts[7] ?? '0').padEnd(3, '0'));
+  const offset = parts[9] === undefined ? 0 : (parts[9] === '-' ? -1 : 1) * (Number(parts[10]) * 60 + Number(parts[11]));
+  const endOfDay = hour === 24 && minute === 0 && second === 0 && ms === 0;
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return undefined;
+  if ((hour > 23 && !endOfDay) || minute > 59 || second > 59) return undefined;
+  if (parts[9] !== undefined && (Number(parts[10]) > 23 || Number(parts[11]) > 59)) return undefined;
+  // setUTCFullYear, not Date.UTC, which reads the years 0 to 99 as 1900 to 1999.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, second, ms);
+  return date.getTime() - offset * 60_000;
 }
 
 function matchOne(op: Clause['op'], actual: string | number | boolean, expected: ClauseValue): boolean {
