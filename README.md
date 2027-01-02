@@ -347,6 +347,8 @@ Counts from the last run of each suite, all passing, on 2026-12-31.
 
 Other checks, all run in CI: `pnpm lint` (ESLint and Prettier), `pnpm typecheck` (`tsc` and `vue-tsc`, strict), `pnpm api:check` (regenerates the OpenAPI document and the client, then fails when they differ from the committed files).
 
+A CI job also follows [Set-up](#set-up) as written, in the checked-out commit: install, docker compose, `.env` with the values shown, build, the owner, the demo data, the server and the console. It fails unless the owner signs in through the console, the seeded client key gets the 5 demo flags, and the Docker steps give a container that serves the console on `/`. `scripts/readme_check.py` reads the blocks from this file, such that a README step that stops working fails CI.
+
 Besides pushes and pull requests, GitHub Actions runs the CI work-flow every Monday at 09:29 UTC. A break that comes from a new release of a tool, a package, the runner image then shows within a week, with no push needed.
 
 The integration and end-to-end tests start PostgreSQL and Redis with Testcontainers. Set `FLAGKEN_TEST_DATABASE_URL` (a user that may create databases) and `FLAGKEN_TEST_REDIS_URL` to use running services instead, as CI does. Each test file works in its own database and Redis prefix. For the end-to-end tests, run `pnpm build` first. Run `pnpm --filter @flagken/console exec playwright install chromium` once, or point `FLAGKEN_CHROMIUM` at an installed Chromium.

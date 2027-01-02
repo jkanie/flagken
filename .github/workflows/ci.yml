@@ -148,3 +148,83 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Builds the server, prints its OpenAPI document, runs openapi-typescript, then compares with the committed files.
       - run: pnpm api:check
+
+  readme:
+    name: README set-up and Docker steps
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Set-up steps, as the README gives them
+        run: |
+          python3 scripts/readme_check.py block "Set-up" 1 > "$RUNNER_TEMP/setup.sh"
+          # CI already has this commit checked out: run the steps after the clone in it.
+          grep -qx 'git clone https://github.com/jkanie/flagken.git' "$RUNNER_TEMP/setup.sh"
+          grep -qx 'cd flagken' "$RUNNER_TEMP/setup.sh"
+          sed -i -e '/^git clone /d' -e '/^cd flagken$/d' "$RUNNER_TEMP/setup.sh"
+          cat "$RUNNER_TEMP/setup.sh"
+          bash -e "$RUNNER_TEMP/setup.sh"
+      - name: Fill in .env with the values the README gives
+        run: |
+          python3 scripts/readme_check.py block "Set-up" 2 > "$RUNNER_TEMP/values.env"
+          python3 - "$RUNNER_TEMP/values.env" <<'PY'
+          import re, sys
+          values = dict(l.split("=", 1) for l in open(sys.argv[1]).read().split("\n") if "=" in l)
+          text = open(".env").read()
+          for key, value in values.items():
+              text, n = re.subn(rf"^{key}=.*$", f"{key}={value}", text, flags=re.M)
+              if n != 1:
+                  sys.exit(f".env has no line {key}=")
+          open(".env", "w").write(text)
+          print("filled in:", ", ".join(values))
+          PY
+      - name: Owner, demo data, server and console, as the README gives them
+        run: |
+          python3 scripts/readme_check.py block "Set-up" 3 > "$RUNNER_TEMP/start.sh"
+          # The last 2 steps start servers that do not return: run them in the background.
+          sed -i -E "s@^(pnpm dev:(server|console))( .*)?\$@\1 > $RUNNER_TEMP/\2.log 2>\&1 \&@" "$RUNNER_TEMP/start.sh"
+          grep -c '^pnpm dev:.* &$' "$RUNNER_TEMP/start.sh" | grep -qx 2
+          cat "$RUNNER_TEMP/start.sh"
+          bash -e "$RUNNER_TEMP/start.sh" > "$RUNNER_TEMP/start.out"
+          sed -E 's/(fk_[a-z]+_)[A-Za-z0-9_-]+/\1.../g' "$RUNNER_TEMP/start.out"
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/health/ready && break; sleep 1; done
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:5173/ && break; sleep 1; done
+      - name: The owner signs in and the client key evaluates the demo flags
+        run: |
+          email=$(grep -o 'ADMIN_EMAIL=[^ ]*' "$RUNNER_TEMP/start.sh" | cut -d= -f2)
+          password=$(sed -n "s/.*ADMIN_PASSWORD='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/start.sh")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$email\",\"password\":\"$password\"}" http://localhost:5173/api/v1/auth/login)
+          echo "sign-in through the console: $code"
+          [ "$code" = 200 ]
+          key=$(grep -o 'fk_cli_[A-Za-z0-9_-]*' "$RUNNER_TEMP/start.out" | head -n 1)
+          curl -sf -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{"key":"u_7f3a9c"}' \
+            http://localhost:3000/sdk/v1/evaluate > "$RUNNER_TEMP/eval.json"
+          python3 - "$RUNNER_TEMP/eval.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          flags = d.get("flags", d)
+          print(len(flags), "flags:", ", ".join(sorted(f["key"] for f in flags)))
+          sys.exit(0 if len(flags) == 5 else "the seed made 5 flags")
+          PY
+      - name: Docker steps, as the README gives them
+        run: |
+          # Stop the dev servers, children included, such that port 3000 is free for the image.
+          pkill -f 'pnpm dev:' || true
+          pkill -f 'dist/main[.]js' || true
+          pkill -f 'vite/bin/vite[.]js' || true
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3000/ || break; sleep 1; done
+          python3 scripts/readme_check.py block "Set-up" 4 > "$RUNNER_TEMP/docker.sh"
+          # docker run stays in the foreground: run it detached.
+          grep -q '^docker run --env-file .env.docker ' "$RUNNER_TEMP/docker.sh"
+          sed -i 's/^docker run /docker run -d --name flagken-readme /' "$RUNNER_TEMP/docker.sh"
+          cat "$RUNNER_TEMP/docker.sh"
+          bash -e "$RUNNER_TEMP/docker.sh"
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/health/ready && break; sleep 1; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/)
+          echo "console from the image: $code"
+          [ "$code" = 200 ] || { docker logs flagken-readme; exit 1; }
