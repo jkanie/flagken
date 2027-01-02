@@ -145,14 +145,24 @@ pnpm dev:console                            # http://localhost:5173, proxies /ap
 
 In production the server serves the built console itself: set `CONSOLE_DIR` to `apps/console/dist` (the Docker image does this). The console and the API then share 1 origin.
 
-Docker:
+Docker, with PostgreSQL and Redis from `docker compose up -d --wait`:
 
 ```bash
+cat > .env.docker <<'EOF'
+DATABASE_URL=postgres://flagken:flagken-local-only@postgres:5432/flagken
+REDIS_URL=redis://redis:6379
+SESSION_SECRET=replace-with-32-or-more-random-characters
+COOKIE_SECURE=false
+EOF
 docker build -t flagken .
-docker run --env-file .env -p 3000:3000 flagken
+docker run --env-file .env.docker --network flagken_default -p 3000:3000 flagken
 ```
 
-Inside the container, `127.0.0.1` is the container itself, so point `DATABASE_URL` and `REDIS_URL` at hosts the container can reach.
+Then open http://localhost:3000 for the console.
+
+- Inside the container, `127.0.0.1` is the container itself. The container joins the compose network, `flagken_default`, so it reaches PostgreSQL and Redis by their service names, `postgres` and `redis`.
+- The container gets its own env file, not `.env`. An empty line in an env file, such as `CONSOLE_DIR=` in `.env`, sets that variable to nothing, which replaces the image's own setting. The server then serves no console, and `/` answers 404. `.env` also sets `NODE_ENV=development`, while the image runs with `production`.
+- `.env.docker` stays out of git, as `.gitignore` leaves out every `.env.*` file but `.env.example`.
 
 The server applies database migrations on start. `node dist/cli.js migrate` applies them on their own, for deployments that turn `MIGRATE_ON_START` off.
 
