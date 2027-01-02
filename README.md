@@ -229,7 +229,7 @@ Error codes worth knowing: 401 (no session or key), 403 (role or key kind too lo
 
 ## SDK usage
 
-The SDK lives in `packages/sdk` (published to npm later, see the roadmap). It is written for Node.js and browsers (`fetch`, Web Streams, Web Crypto). The tests run it in Node.js 26.15. A run inside a browser is not tested yet.
+The SDK lives in `packages/sdk` (not published to npm yet). It is written for Node.js and browsers (`fetch`, Web Streams, Web Crypto). The tests run it in Node.js 26.15. A run inside a browser is not tested yet.
 
 Server side, with a server key: the SDK holds the rules and evaluates in memory.
 
@@ -387,7 +387,7 @@ Dockerfile           multi-stage image of the server with the built console
 - Webhook signing secrets are stored as plain text, because the server needs them to sign. Database access means access to them. There is no rotation endpoint yet.
 - Evaluation metrics count evaluations the server makes for client keys. Server-key SDKs evaluate locally and report nothing back.
 - 1 project's flags list returns at most 500 flags, with no paging yet.
-- Not built yet: segments (reusable lists of users), experiments, single sign-on, approvals for changes. See `ROADMAP.md`.
+- Not built yet: segments (reusable lists of users), experiments, single sign-on, approvals for changes.
 - CI does not build the Docker image. It was built and started by hand: the server answered `/health/ready`, served the console, ran as the `node` user. That build ran behind a proxy with its own certificate, added in a copy of the Dockerfile with 2 extra lines. The committed Dockerfile was not built on a network without that proxy.
 - `pnpm-workspace.yaml` holds a `minimumReleaseAgeExclude` list. pnpm 12 wrote it during install, because the newest versions picked for this seed are younger than pnpm's minimum release age setting. `allowBuilds` in the same file lets 2 packages run install scripts (`@swc/core`, `msgpackr-extract`) and denies the rest.
 
